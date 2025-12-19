@@ -184,3 +184,57 @@ def write_state(state_name: str, value, context, propertyReaders) -> None:
         context.ExecutionInformation.TraceInformation(
             f"[ERROR] Failed to write state '{state_name}': {ex}"
         )
+
+def process_state_observation_log(context):
+    """
+    Reads the StateObservationLog from the current model run and converts it
+    into a pandas DataFrame.
+
+    Returns:
+        pd.DataFrame containing the observation log.
+    """
+
+    try:
+        observation_log = context.Element.Logs.StateObservationLog
+    except Exception as e:
+        context.ExecutionInformation.TraceInformation(
+            f"[ERROR] Could not access StateObservationLog: {e}"
+        )
+        return pd.DataFrame()
+
+    log_count = observation_log.Count
+    context.ExecutionInformation.TraceInformation(
+        f"[INFO] Reading {log_count} state observation records"
+    )
+
+    rows = []
+
+    for i in range(log_count):
+        try:
+            rec = observation_log[i]
+
+            row = {
+                "TimeStamp": rec.TimeStamp,                 # datetime
+                "StateName": rec.StateName,                 # string
+                "ObjectName": rec.ObjectName,               # string
+                "Value": rec.Value,                         # double
+                "Derivative": rec.Derivative,               # double
+                "Acceleration": rec.Acceleration,           # double (from API docs)
+                "Units": rec.Units,                         # unit name string
+                "StatePath": rec.StatePath,                 # full state path
+            }
+
+            rows.append(row)
+
+        except Exception as e:
+            context.ExecutionInformation.TraceInformation(
+                f"[WARN] Failed to read record {i}: {e}"
+            )
+
+    df = pd.DataFrame(rows)
+
+    context.ExecutionInformation.TraceInformation(
+        f"[SUCCESS] Processed StateObservationLog into DataFrame with shape {df.shape}"
+    )
+
+    return df
